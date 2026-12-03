@@ -12,39 +12,43 @@ jobs:
   baseline-freeze:
     name: aas-v1-baseline
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
     steps:
       - name: Check out candidate baseline
-        uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - name: Use the frozen verifier runtime
-        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+      - name: Set up fixed Node.js verification runtime
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
-          node-version: 22.23.1
-          cache: npm
-          cache-dependency-path: verification/aas-v1/verifier/package-lock.json
+          node-version: "22.23.1"
 
-      - name: Install verifier dependencies without lifecycle scripts
+      - name: Install verifier dependencies from lockfile
         run: npm --prefix verification/aas-v1/verifier ci --ignore-scripts
 
       - name: Run reference metric tests
         run: npm --prefix verification/aas-v1/verifier test
 
-      - name: Validate frozen schemas and corpora
-        run: |
-          npm --prefix verification/aas-v1/verifier run check:schemas
-          npm --prefix verification/aas-v1/verifier run check:structure
-          npm --prefix verification/aas-v1/verifier run check:benchmark:frozen
-          npm --prefix verification/aas-v1/verifier run check:secondary:frozen
+      - name: Validate data schemas
+        run: npm --prefix verification/aas-v1/verifier run check:schemas
 
-      - name: Verify hostile fixtures and legacy snapshots
-        run: |
-          node verification/aas-v1/baseline/v1/hostile/verify-fixtures.mjs
-          node verification/aas-v1/baseline/v1/legacy/14.6.0/validate-snapshots.mjs
+      - name: Validate baseline structure
+        run: npm --prefix verification/aas-v1/verifier run check:structure
 
-      - name: Verify ownership, freeze readiness, and content digest
-        run: |
-          npm --prefix verification/aas-v1/verifier run check:freeze-ready
-          npm --prefix verification/aas-v1/verifier run freeze:check
+      - name: Validate frozen main evaluation corpus
+        run: npm --prefix verification/aas-v1/verifier run check:benchmark:frozen
+
+      - name: Validate frozen auxiliary corpus
+        run: npm --prefix verification/aas-v1/verifier run check:secondary:frozen
+
+      - name: Verify hostile samples
+        run: node verification/aas-v1/baseline/v1/hostile/verify-fixtures.mjs
+
+      - name: Verify legacy snapshots
+        run: node verification/aas-v1/baseline/v1/legacy/14.6.0/validate-snapshots.mjs
+
+      - name: Check attribution and freeze readiness
+        run: npm --prefix verification/aas-v1/verifier run check:freeze-ready
+
+      - name: Check content digests
+        run: npm --prefix verification/aas-v1/verifier run freeze:check
